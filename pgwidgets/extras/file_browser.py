@@ -130,17 +130,10 @@ class FileBrowser(Callbacks):
         self._active_filter = None  # None = all files
         self._selected_names = []
 
-        # Determine button labels
-        if mode == "save":
-            ok_label = "Save"
-        elif mode == "directory":
-            ok_label = "Select"
-        else:
-            ok_label = "Open"
-
-        # Build the dialog (autoclose=False; we manage closing ourselves)
-        self._dialog = W.Dialog(title, [["Cancel", "cancel"],
-                                        [ok_label, "ok"]],
+        # Build the dialog (autoclose=False; we manage closing ourselves).
+        # Its buttons are added below, after the contents, as our own
+        # widgets, so that set_mode() can change the label of the OK one.
+        self._dialog = W.Dialog(title, [],
                                 autoclose=False, modal=modal,
                                 moveable=True, resizable=True)
         self._dialog.resize(550, 420)
@@ -204,6 +197,12 @@ class FileBrowser(Callbacks):
 
         self._dialog.add_widget(bottom, 0)
 
+        # Dialog buttons
+        self._btn_cancel = W.Button("Cancel")
+        self._dialog.add_button(self._btn_cancel, "cancel")
+        self._btn_ok = W.Button(self._ok_label(mode))
+        self._dialog.add_button(self._btn_ok, "ok")
+
         # Dialog button handling
         self._dialog.on("activated", self._on_dialog_button)
 
@@ -213,9 +212,23 @@ class FileBrowser(Callbacks):
         """Set the dialog's title bar text."""
         self._dialog.set_title(title)
 
+    @staticmethod
+    def _ok_label(mode):
+        """The label of the OK button in mode `mode`."""
+        if mode == "save":
+            return "Save"
+        if mode == "directory":
+            return "Select"
+        return "Open"
+
     def set_mode(self, mode):
-        """Set the selection mode: 'file', 'files', 'directory', 'save'."""
+        """Set the selection mode: 'file', 'files', 'directory', 'save'.
+
+        NOTE: whether several files can be selected in the list is set
+        when the browser is made (``mode='files'``).
+        """
         self._mode = mode
+        self._btn_ok.set_text(self._ok_label(mode))
 
     def set_directory(self, path):
         """Set the directory to browse."""
@@ -281,6 +294,10 @@ class FileBrowser(Callbacks):
     def _populate(self):
         """Read the current directory and fill the table."""
         self._path_entry.set_text(self._directory)
+        if self._mode == "directory":
+            # (a folder selected before is not in this one)
+            self._name_entry.set_text("")
+            self._selected_names = []
 
         entries = []
         try:
@@ -411,6 +428,9 @@ class FileBrowser(Callbacks):
             return
 
         if not name:
+            if self._mode == "directory":
+                # no folder selected: the one being shown
+                self._close_and_fire(self._directory)
             return
 
         full = os.path.join(self._directory, name)
