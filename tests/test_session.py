@@ -498,3 +498,82 @@ class TestExpandCollapseStateSync:
         tree.expand_item(["ob1"])
         assert tree._state["_collapsed_paths"] == "_all"
         assert tree._state["_expanded_paths"] == {("ob1",)}
+
+
+class _FakeBrowser:
+    """A connection that takes messages and never answers them."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, payload):
+        self.sent.append(payload)
+
+
+class TestDisconnectWhileWaiting:
+    """A call waiting for the result from a browser that disconnects must
+    not wait forever (e.g. an application shutting down as the browser
+    closes would hang)."""
+
+    def _session_with_loop(self):
+        import asyncio
+        app = _make_app()
+        loop = asyncio.new_event_loop()
+        thread = threading.Thread(target=loop.run_forever, daemon=True)
+        thread.start()
+        app._loop = loop
+        s = app.create_session()
+        return s, loop
+
+    def test_send_returns_when_the_browser_disconnects(self):
+        s, loop = self._session_with_loop()
+        try:
+            ws = _FakeBrowser()
+            s.add_connection(ws)
+            out = []
+            t = threading.Thread(
+                target=lambda: out.append(s._send(
+                    {"type": "call", "wid": 1, "method": "get_size",
+                     "args": []})),
+                daemon=True)
+            t.start()
+            t_end = time.time() + 5
+            while len(ws.sent) == 0 and time.time() < t_end:
+                time.sleep(0.01)
+            assert len(ws.sent) == 1, "the call was sent to the browser"
+            time.sleep(0.1)
+            assert t.is_alive(), "and waits for its result"
+            s.remove_connection(ws)
+            t.join(timeout=5)
+            assert not t.is_alive(), \
+                "the call returns when the browser disconnects"
+            assert out == [None], f"with no result: {out}"
+            assert s._events == {} and s._sent_to == {}, \
+                "and leaves nothing behind"
+        finally:
+            loop.call_soon_threadsafe(loop.stop)
+
+    def test_send_still_gets_its_result(self):
+        s, loop = self._session_with_loop()
+        try:
+            ws = _FakeBrowser()
+            s.add_connection(ws)
+            out = []
+            t = threading.Thread(
+                target=lambda: out.append(s._send(
+                    {"type": "call", "wid": 1, "method": "get_size",
+                     "args": []})),
+                daemon=True)
+            t.start()
+            t_end = time.time() + 5
+            while len(ws.sent) == 0 and time.time() < t_end:
+                time.sleep(0.01)
+            import json
+            msg_id = json.loads(ws.sent[0])["id"]
+            s._handle_one({"type": "result", "id": msg_id, "value": [3, 4]})
+            t.join(timeout=5)
+            assert out and out[0]["value"] == [3, 4], \
+                f"a call answered before a disconnect gets its result: {out}"
+            assert s._sent_to == {}, "and leaves nothing behind"
+        finally:
+            loop.call_soon_threadsafe(loop.stop)

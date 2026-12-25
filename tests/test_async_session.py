@@ -65,3 +65,43 @@ class TestAsyncSessionCreation:
             assert False, "Should have raised ValueError"
         except ValueError as e:
             assert "dup" in str(e)
+
+
+class _FakeBrowser:
+    """A connection that takes messages and never answers them."""
+
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, payload):
+        self.sent.append(payload)
+
+
+class TestAsyncDisconnectWhileWaiting:
+    def test_send_returns_when_the_browser_disconnects(self):
+        import asyncio
+
+        async def run():
+            app = _make_app()
+            s = app.create_session()
+            ws = _FakeBrowser()
+            s.add_connection(ws)
+            task = asyncio.ensure_future(s._send(
+                {"type": "call", "wid": 1, "method": "get_size",
+                 "args": []}))
+            for _ in range(100):
+                if ws.sent:
+                    break
+                await asyncio.sleep(0.01)
+            assert len(ws.sent) == 1, "the call was sent to the browser"
+            await asyncio.sleep(0.05)
+            assert not task.done(), "and waits for its result"
+            s.remove_connection(ws)
+            result = await asyncio.wait_for(task, timeout=5)
+            assert result is None, \
+                f"the call returns, with no result, when the browser " \
+                f"disconnects: {result}"
+            assert s._pending == {} and s._sent_to == {}, \
+                "and leaves nothing behind"
+
+        asyncio.run(run())

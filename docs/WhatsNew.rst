@@ -4,6 +4,11 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* Fixed a call that waits for its result from the browser (e.g. one
+  that changes a widget) waiting forever when the browser disconnected
+  before answering: an application shutting down as its browser page
+  closed could hang.  The call now returns ``None``, as when no browser
+  is connected (sync and async sessions).
 * TabWidget, StackWidget and MDIWidget: new ``set_tab_title(child,
   title)``, to change the title of a tab (or MDI sub-window) after it has
   been added.  The session keeps the new title, so a reconnecting browser

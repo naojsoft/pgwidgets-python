@@ -134,6 +134,7 @@ class Session:
         self._next_id = 1
         self._next_wid = 1
         self._pending = {}       # msg id -> Future
+        self._sent_to = {}       # msg id -> connection awaited
         self._callbacks = {}     # "wid:action" -> [handler, ...]
         self._widget_map = {}    # wid -> Widget instance
         self._root_widgets = []  # widgets with no parent (creation order)
@@ -216,9 +217,17 @@ class Session:
         self._batch_supported = True
 
     def remove_connection(self, ws):
-        """Remove a browser connection from this session."""
+        """Remove a browser connection from this session.  Calls still
+        waiting for a result from it get none: it will not come."""
         if ws in self._connections:
             self._connections.remove(ws)
+        waiting = [msg_id for msg_id, conn in self._sent_to.items()
+                   if conn is ws]
+        for msg_id in waiting:
+            del self._sent_to[msg_id]
+            future = self._pending.pop(msg_id, None)
+            if future is not None and not future.done():
+                future.set_result(None)
 
     # -- Message handling --
 
@@ -589,9 +598,10 @@ class Session:
     async def _send(self, msg):
         """Send a message to the primary browser and wait for the result.
         Secondary browsers receive a fire-and-forget copy.
-        Returns None if no browsers are connected, or if the message
-        could not be JSON-serialised (the failure is logged and the
-        caller continues)."""
+        Returns None if no browsers are connected, if the browser
+        disconnects before the result arrives, or if the message could
+        not be JSON-serialised (the failure is logged and the caller
+        continues)."""
         if not self._connections:
             return None
         msg_id = self._next_id
@@ -608,18 +618,31 @@ class Session:
             return None
         loop = asyncio.get_event_loop()
         future = loop.create_future()
+        primary = self._connections[0]
+        others = self._connections[1:]
         self._pending[msg_id] = future
+        # if the browser disconnects before it answers,
+        # remove_connection() gives the future no result
+        self._sent_to[msg_id] = primary
         # Primary: wait for result
-        await self._connections[0].send(payload)
+        try:
+            await primary.send(payload)
+        except BaseException:
+            self._pending.pop(msg_id, None)
+            self._sent_to.pop(msg_id, None)
+            raise
         # Secondary: fire-and-forget with separate id
-        if len(self._connections) > 1:
+        if len(others) > 0:
             ff_id = self._next_id
             self._next_id += 1
             msg_copy = dict(msg, id=ff_id)
             ff_payload = json.dumps(msg_copy, cls=JsonEncoder)
-            for ws in self._connections[1:]:
+            for ws in others:
                 _schedule_ws_send(ws, ff_payload)
-        result = await future
+        try:
+            result = await future
+        finally:
+            self._sent_to.pop(msg_id, None)
         # Sync Python's _next_wid past any auto-allocated ids the
         # browser used for sub-widgets during widget construction.
         if (msg.get("type") == "create" and result is not None

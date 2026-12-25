@@ -179,6 +179,7 @@ class Session:
         self._lock = threading.Lock()
         self._results = {}       # msg id -> result dict
         self._events = {}        # msg id -> threading.Event
+        self._sent_to = {}       # msg id -> connection awaited
         self._callbacks = {}     # "wid:action" -> [handler, ...]
         self._widget_map = {}    # wid -> Widget instance
         self._root_widgets = []  # widgets with no parent (creation order)
@@ -265,11 +266,21 @@ class Session:
         self._batch_supported = True
 
     def remove_connection(self, ws):
-        """Remove a browser connection from this session."""
-        try:
-            self._connections.remove(ws)
-        except ValueError:
-            pass
+        """Remove a browser connection from this session.  Calls still
+        waiting for a result from it are woken, with no result: it will
+        not come."""
+        with self._lock:
+            try:
+                self._connections.remove(ws)
+            except ValueError:
+                pass
+            waiting = [msg_id for msg_id, conn in self._sent_to.items()
+                       if conn is ws]
+            for msg_id in waiting:
+                del self._sent_to[msg_id]
+                event = self._events.get(msg_id)
+                if event is not None:
+                    event.set()
 
     def _start_session_thread(self):
         """Start a per-session callback thread."""
@@ -646,9 +657,10 @@ class Session:
         """Send a message to the primary browser and block until the
         result arrives.  Secondary browsers receive a fire-and-forget
         copy so they stay in sync without generating extra results.
-        Returns None if no browsers are connected, or if the message
-        could not be JSON-serialised (the failure is logged and the
-        caller continues)."""
+        Returns None if no browsers are connected, if the browser
+        disconnects before the result arrives, or if the message could
+        not be JSON-serialised (the failure is logged and the caller
+        continues)."""
         if not self._connections:
             return None
         with self._lock:
@@ -665,27 +677,42 @@ class Session:
                 exc_info=True)
             return None
         event = threading.Event()
-        self._events[msg_id] = event
+        with self._lock:
+            # (the browser may have gone since we looked)
+            if not self._connections:
+                return None
+            primary = self._connections[0]
+            others = self._connections[1:]
+            self._events[msg_id] = event
+            # if the browser disconnects before it answers,
+            # remove_connection() wakes us
+            self._sent_to[msg_id] = primary
         # Primary: schedule the send; the response (and event signal)
         # come back via _handle_message, not via the send future.
-        if not _schedule_ws_send(self._app._loop,
-                                 self._connections[0], payload):
+        if not _schedule_ws_send(self._app._loop, primary, payload):
             # Schedule failed (e.g. RecursionError / closed loop).
             # No response will ever arrive — abort instead of hanging.
-            self._events.pop(msg_id, None)
+            with self._lock:
+                self._events.pop(msg_id, None)
+                self._sent_to.pop(msg_id, None)
             return None
         # Secondary: fire-and-forget with a separate id (no event)
-        if len(self._connections) > 1:
+        if len(others) > 0:
             with self._lock:
                 ff_id = self._next_id
                 self._next_id += 1
             msg_copy = dict(msg, id=ff_id)
             ff_payload = json.dumps(msg_copy, cls=JsonEncoder)
-            for ws in self._connections[1:]:
+            for ws in others:
                 _schedule_ws_send(self._app._loop, ws, ff_payload)
         event.wait()
-        result = self._results.pop(msg_id)
-        del self._events[msg_id]
+        with self._lock:
+            self._sent_to.pop(msg_id, None)
+            del self._events[msg_id]
+            result = self._results.pop(msg_id, None)
+        if result is None:
+            # the browser disconnected before answering
+            return None
         # Sync Python's _next_wid past any auto-allocated ids the
         # browser used for sub-widgets during widget construction.
         # Otherwise Python's next allocation could collide with one
