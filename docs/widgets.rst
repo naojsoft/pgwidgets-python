@@ -254,6 +254,8 @@ MDIWidget
 
 Multiple-document interface container.
 
+- **Options:** ``closable`` -- sub-windows have a close button, and a
+  Close item in their menu (default ``True``)
 - **Methods:** ``add_widget(child, options)``, ``cascade_windows()``,
   ``tile_windows()``, ``get_subwin(child)``, ``close_child(child)``,
   ``set_resistance(value)``, ``get_subwindows()``,
@@ -262,6 +264,16 @@ Multiple-document interface container.
   ``index_of(child)``, ``index_to_widget(index)``,
   ``set_tab_title(child, title)``
 - **Callbacks:** ``child-added``, ``child-removed``, ``page-switch``, ``page-close``, ``scrolled``
+
+Clicking the close button of a sub-window (or Close in its menu) only
+fires ``page-close``: the sub-window stays until the application closes
+it, with ``close_child(child)`` or ``remove(child)``.  So the
+application can ask the user first, or keep the sub-window:
+
+.. code-block:: python
+
+   mdi = Widgets.MDIWidget()
+   mdi.on("page-close", lambda child: mdi.close_child(child))
 
 ``add_widget(child, options)`` accepts an options dict with keys
 ``title``, ``width``, ``height``, ``icon_url``, ``x``, ``y``, and

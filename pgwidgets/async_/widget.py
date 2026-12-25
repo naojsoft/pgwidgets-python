@@ -19,7 +19,7 @@ from pgwidgets.method_types import (
     FIXED_SETTERS, CLEAR_RESETS, ITEM_LIST_CONFIG,
     REPLAY_METHODS, CHILD_SELECT_METHODS, TREE_VIEW_WIDGETS,
     STATE_SYNC_CALLBACKS, STATE_SYNC_REQUIRES_OPTION,
-    WIDGET_CALLBACK_SYNC, CHILD_CLOSE_CALLBACKS,
+    WIDGET_CALLBACK_SYNC,
     FACTORY_RETURN_TYPES, UNSUPPORTED_METHODS, CUSTOM_METHODS,
     STATE_DEFAULTS, STATE_KEY_DEFAULTS,
 )
@@ -263,12 +263,6 @@ class Widget:
         cls_sync = WIDGET_CALLBACK_SYNC.get(js_class, {})
         for action in cls_sync:
             if action not in self._auto_sync_actions:
-                await session._listen(wid, action, lambda wid, *a: None)
-                self._auto_sync_actions.add(action)
-
-        # Child-close callbacks (e.g. MDI page-close)
-        for action in CHILD_CLOSE_CALLBACKS:
-            if action in all_callbacks:
                 await session._listen(wid, action, lambda wid, *a: None)
                 self._auto_sync_actions.add(action)
 

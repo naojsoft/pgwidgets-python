@@ -515,3 +515,66 @@ class TestReconstructEmpty:
 
         assert s._recorded[0]["type"] == "reconstruct-start"
         assert s._recorded[-1]["type"] == "reconstruct-end"
+
+
+class TestReconstructClosedChildren:
+    """A tab or MDI sub-window that the application closed is not
+    reconstructed; one the user only asked to close is."""
+
+    def _added_children(self, s, parent):
+        calls = [m for m in s._recorded if m.get("type") == "call"]
+        return [c["args"][0]["__wid__"] for c in calls
+                if c["method"] == "add_widget" and c["wid"] == parent.wid]
+
+    def test_mdi_close_child_not_replayed(self):
+        s = _make_session()
+        W = s.get_widgets()
+        mdi = W.MDIWidget()
+        lbl1 = W.Label("one")
+        lbl2 = W.Label("two")
+        mdi.add_widget(lbl1, {"title": "One"})
+        mdi.add_widget(lbl2, {"title": "Two"})
+        mdi.close_child(lbl1)
+
+        s.start_recording()
+        s.reconstruct()
+        s.stop_recording()
+
+        assert self._added_children(s, mdi) == [lbl2.wid], \
+            "a sub-window closed with close_child() should not come back"
+
+    def test_tab_close_widget_not_replayed(self):
+        s = _make_session()
+        W = s.get_widgets()
+        tabs = W.TabWidget()
+        lbl1 = W.Label("one")
+        lbl2 = W.Label("two")
+        tabs.add_widget(lbl1, {"title": "One"})
+        tabs.add_widget(lbl2, {"title": "Two"})
+        tabs.close_widget(lbl1)
+
+        s.start_recording()
+        s.reconstruct()
+        s.stop_recording()
+
+        assert self._added_children(s, tabs) == [lbl2.wid], \
+            "a tab closed with close_widget() should not come back"
+
+    def test_mdi_page_close_keeps_child(self):
+        s = _make_session()
+        W = s.get_widgets()
+        mdi = W.MDIWidget()
+        lbl = W.Label("one")
+        mdi.add_widget(lbl, {"title": "One"})
+        closes = []
+        mdi.on("page-close", lambda child: closes.append(child))
+
+        # the user clicks the close button of the sub-window
+        s._dispatch_callback(mdi.wid, "page-close", {"__wid__": lbl.wid})
+
+        s.start_recording()
+        s.reconstruct()
+        s.stop_recording()
+
+        assert self._added_children(s, mdi) == [lbl.wid], \
+            "page-close alone should leave the sub-window to the application"

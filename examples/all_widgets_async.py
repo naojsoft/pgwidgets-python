@@ -47,6 +47,11 @@ async def main():
         await cascade_action.on("activated", on_cascade)
         await tile_action.on("activated", on_tile)
 
+        # the close button of a sub-window asks to close it: do so
+        async def on_close(child):
+            await mdi.close_child(child)
+        await mdi.on("page-close", on_close)
+
         # -- Status bar --
         status = await W.Label("Select a widget from the picker to see a demo.")
         await status.set_color("#e8f0fe", "#333")

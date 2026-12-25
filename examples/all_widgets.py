@@ -40,6 +40,8 @@ def on_session(session):
 
     cascade_action.on("activated", lambda: mdi.cascade_windows())
     tile_action.on("activated", lambda: mdi.tile_windows())
+    # the close button of a sub-window asks to close it: do so
+    mdi.on("page-close", lambda child: mdi.close_child(child))
 
     # -- Status bar --
     status = W.Label("Select a widget from the picker to see a demo. "

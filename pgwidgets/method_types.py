@@ -35,6 +35,9 @@ CHILD_METHODS = {
     "add_action": "multi",
     "remove": "remove",
     "remove_widget": "remove",
+    # TabWidget / MDIWidget: close (remove) a child's tab or sub-window
+    "close_widget": "remove",
+    "close_child": "remove",
     "remove_all": "remove_all",
 }
 
@@ -127,7 +130,7 @@ ACTION_METHODS = {
     # ComboBox item manipulation (tracked via bulk state)
     "append_text", "insert_alpha", "delete_alpha",
     # TabWidget/MDI child management
-    "show_widget", "close_widget", "close_child",
+    "show_widget",
     "move", "move_child", "resize_child",
     "highlight_tab",
     # Splitter per-child
@@ -201,14 +204,6 @@ WIDGET_CALLBACK_SYNC = {
     "TabWidget": {"page-switch": [(1, "index")]},
     "StackWidget": {"page-switch": [(1, "index")]},
     "TopLevel": {"window-state": "window_state"},
-}
-
-# Container callbacks that manage the child list automatically.
-# When the browser fires one of these, the Python side removes the
-# child from _children so it won't be reconstructed.
-# Maps callback action -> argument interpretation.
-CHILD_CLOSE_CALLBACKS = {
-    "page-close",   # MDIWidget: arg is the content child widget
 }
 
 # Methods that create content from non-Widget args and must be

@@ -33,7 +33,6 @@ from pgwidgets.method_types import (
     SPECIAL_SETTERS, FIXED_SETTERS,
     STATE_SYNC_CALLBACKS, STATE_SYNC_REQUIRES_OPTION,
     WIDGET_CALLBACK_SYNC, POST_CHILDREN_STATE_KEYS, ITEM_LIST_CONFIG,
-    CHILD_CLOSE_CALLBACKS,
     TREE_OVERRIDE_REPLAY, colour_batches, JS_ONLY_METHODS,
     coalesce_colour_calls,
     BINARY_STATE_KEYS, _send_binary_auto,
@@ -525,21 +524,6 @@ class Session:
                         setter = (self._STATE_KEY_TO_SETTER.get(spec)
                                   or f"set_{spec}")
                         self._push(wid, setter, args[0])
-
-        # Child-close callbacks (e.g. MDI page-close): remove the
-        # closed child from the parent's _children so it won't be
-        # reconstructed.
-        if action in CHILD_CLOSE_CALLBACKS and args:
-            parent = self._widget_map.get(wid)
-            child = self._resolve_return(args[0])
-            if parent is not None and isinstance(child, Widget):
-                parent._children = [
-                    entry for entry in parent._children
-                    if entry[0] is not child
-                ]
-                child._parent = None
-                self._push(wid, "close_child",
-                           {"__wid__": child._wid})
 
         # Tabs dragged by the user: keep the tab order, and tell the
         # other browsers

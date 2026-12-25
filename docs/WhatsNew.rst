@@ -4,6 +4,17 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* MDIWidget: new ``closable`` option (default ``True``), for sub-windows
+  without a close button.
+* MDIWidget: **behavior change** -- ``page-close`` no longer closes the
+  sub-window: the session no longer drops the child, and (with the
+  pgwidgets-js release after 0.5.1) the browser no longer closes it.  As
+  with a TabWidget, the application closes it in its ``page-close``
+  callback, with ``close_child(child)`` or ``remove(child)``, and so can
+  ask the user first, or keep it.
+* ``MDIWidget.close_child()`` and ``TabWidget.close_widget()`` now take
+  the child out of the session's record, as ``remove()`` does, so a
+  reconnecting browser no longer gets the closed sub-window or tab back.
 * Fixed a call that waits for its result from the browser (e.g. one
   that changes a widget) waiting forever when the browser disconnected
   before answering: an application shutting down as its browser page
