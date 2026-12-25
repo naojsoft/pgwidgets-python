@@ -4,11 +4,12 @@ What's New
 Recent changes — since ``v0.5.0``
 ---------------------------------
 
+* Requires pgwidgets-js >= 0.5.2.
 * MDIWidget: new ``closable`` option (default ``True``), for sub-windows
   without a close button.
 * MDIWidget: **behavior change** -- ``page-close`` no longer closes the
-  sub-window: the session no longer drops the child, and (with the
-  pgwidgets-js release after 0.5.1) the browser no longer closes it.  As
+  sub-window: the session no longer drops the child, and (with
+  pgwidgets-js 0.5.2) the browser no longer closes it.  As
   with a TabWidget, the application closes it in its ``page-close``
   callback, with ``close_child(child)`` or ``remove(child)``, and so can
   ask the user first, or keep it.
@@ -23,9 +24,13 @@ Recent changes — since ``v0.5.0``
 * TabWidget, StackWidget and MDIWidget: new ``set_tab_title(child,
   title)``, to change the title of a tab (or MDI sub-window) after it has
   been added.  The session keeps the new title, so a reconnecting browser
-  shows it.  This needs the pgwidgets-js release after 0.5.1, which
-  adds the method in the browser; the dependency floor will be raised
-  when it is out.
+  shows it.  This needs pgwidgets-js 0.5.2, which adds the method in
+  the browser.
+* FileBrowser: ``set_mode()`` now changes the label of the OK button
+  ("Open", "Save" or "Select"); it was set only when the browser was
+  made.  In "directory" mode, OK with no folder selected chooses the
+  folder being shown (as the Qt and GTK file dialogs do), instead of
+  doing nothing.
 
 Recent changes — since ``v0.4.3``
 ---------------------------------
