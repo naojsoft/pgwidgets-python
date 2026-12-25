@@ -162,3 +162,79 @@ class TestFromBrowser:
         W = s.get_widgets()
         tw, _kids = _tabs(W, "a")
         assert {"page-move", "page-reorder"} <= tw._auto_sync_actions
+
+
+class TestSetTabTitle:
+
+    def _sent(self, s, func):
+        s.start_recording()
+        func()
+        s.stop_recording()
+        return [(m["method"], m["args"]) for m in s._recorded
+                if m.get("type") == "call"]
+
+    def test_title_kept_and_sent(self):
+        s = _make_session()
+        W = s.get_widgets()
+        tw, kids = _tabs(W, "a")
+        sent = self._sent(s, lambda: tw.set_tab_title(kids[1], "renamed"))
+        assert sent == [("set_tab_title", [_ref(kids[1]), "renamed"])], \
+            "the new title is sent to the browser"
+        assert _titles(tw) == ["a0", "renamed", "a2"], \
+            "the tab keeps its new title in the options it was added with"
+        assert _replayed_titles(s, tw) == ["a0", "renamed", "a2"], \
+            "reconstruction adds the tab with its new title"
+
+    def test_options_not_shared(self):
+        s = _make_session()
+        W = s.get_widgets()
+        tw = W.TabWidget()
+        options = {"title": "a"}
+        child = W.Label("a")
+        tw.add_widget(child, options)
+        tw.set_tab_title(child, "b")
+        assert options == {"title": "a"}, \
+            "the caller's options dict is left alone"
+        assert _titles(tw) == ["b"], "the tab has the new title"
+
+    def test_added_without_options(self):
+        s = _make_session()
+        W = s.get_widgets()
+        tw = W.TabWidget()
+        child = W.Label("a")
+        tw.add_widget(child)
+        tw.set_tab_title(child, "b")
+        assert _titles(tw) == ["b"], \
+            "a tab added without options gets the new title"
+
+    def test_moved_tab_keeps_title(self):
+        s = _make_session()
+        W = s.get_widgets()
+        a, kids = _tabs(W, "a")
+        b, _ = _tabs(W, "b", n=1)
+        a.set_tab_title(kids[0], "renamed")
+        b.move_tab_from(a, kids[0])
+        assert _titles(b) == ["b0", "renamed"], \
+            "a tab moved to another TabWidget keeps its new title"
+
+    def test_not_a_tab(self):
+        s = _make_session()
+        W = s.get_widgets()
+        tw, _kids = _tabs(W, "a")
+        tw.set_tab_title(W.Label("z"), "nothing")
+        assert _titles(tw) == ["a0", "a1", "a2"], \
+            "a widget that isn't a tab changes nothing"
+
+    def test_mdi_and_stack(self):
+        s = _make_session()
+        W = s.get_widgets()
+        for klass in (W.MDIWidget, W.StackWidget):
+            w = klass()
+            child = W.Label("a")
+            w.add_widget(child, {"title": "a"})
+            sent = self._sent(s, lambda w=w, child=child:
+                              w.set_tab_title(child, "b"))
+            assert sent == [("set_tab_title", [_ref(child), "b"])], \
+                f"{klass.__name__} sends the new title"
+            assert _titles(w) == ["b"], \
+                f"{klass.__name__} keeps the new title"

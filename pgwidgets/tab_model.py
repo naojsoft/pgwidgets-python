@@ -177,7 +177,30 @@ def _tab_move_tab_from(self, src, child, index=-1):
     return self._call("move_tab_from", src, child, index)
 
 
+def _tab_set_tab_title(self, child, title):
+    """set_tab_title(child, title): change the title of the tab (or MDI
+    sub-window) holding `child`.  The title is kept in the options the
+    tab was added with, so a browser that connects later shows it."""
+    if _is_widget(child):
+        for pos, entry in enumerate(self._children):
+            if entry[0] is child:
+                extra = entry[1]
+                if extra and isinstance(extra[0], dict):
+                    options, rest = dict(extra[0]), tuple(extra[1:])
+                else:
+                    # added without options (or with None for them)
+                    options, rest = {}, tuple(extra[1:]) if extra else ()
+                options["title"] = title
+                self._children[pos] = (child, (options,) + rest,
+                                       entry[2], entry[3])
+                break
+    return self._call("set_tab_title", child, title)
+
+
 TAB_CUSTOM_METHODS = {
+    ("TabWidget", "set_tab_title"): _tab_set_tab_title,
+    ("StackWidget", "set_tab_title"): _tab_set_tab_title,
+    ("MDIWidget", "set_tab_title"): _tab_set_tab_title,
     ("TabWidget", "insert_widget"): _tab_insert_widget,
     ("TabWidget", "remove"): _tab_remove,
     ("TabWidget", "remove_widget"): _tab_remove,

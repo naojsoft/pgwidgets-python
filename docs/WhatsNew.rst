@@ -1,6 +1,16 @@
 What's New
 ==========
 
+Recent changes — since ``v0.5.0``
+---------------------------------
+
+* TabWidget, StackWidget and MDIWidget: new ``set_tab_title(child,
+  title)``, to change the title of a tab (or MDI sub-window) after it has
+  been added.  The session keeps the new title, so a reconnecting browser
+  shows it.  This needs the pgwidgets-js release after 0.5.1, which
+  adds the method in the browser; the dependency floor will be raised
+  when it is out.
+
 Recent changes — since ``v0.4.3``
 ---------------------------------
 

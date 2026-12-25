@@ -197,7 +197,8 @@ Tabbed container.
   ``move_tab_from(src, child, index)``, ``show_widget(child)``,
   ``close_widget(child)``, ``set_index(index)``, ``get_index()``,
   ``get_tab_id(child)``, ``get_child(tab_id)``, ``index_of(child)``,
-  ``highlight_tab(child, bgcolor)``, ``set_tab_position(tabpos)``
+  ``highlight_tab(child, bgcolor)``, ``set_tab_title(child, title)``,
+  ``set_tab_position(tabpos)``
 - **Callbacks:** ``child-added``, ``child-removed``, ``page-switch``,
   ``page-close``, ``page-move``, ``page-reorder``, ``page-detach``
 
@@ -219,7 +220,7 @@ documentation for the details.
 The session keeps its record of the tabs in step with every move, made
 in code or by the user, so a reconnecting browser gets the same tab order
 and current tab, and the other browsers of the session are shown the
-move.
+move.  It also keeps a title changed with ``set_tab_title()``.
 
 .. code-block:: python
 
@@ -245,7 +246,7 @@ Stacked pages (like tabs without the tab bar).
 
 - **Methods:** ``add_widget(child, options)``, ``show_widget(child)``,
   ``set_index(index)``, ``get_index()``, ``index_of(child)``,
-  ``index_to_widget(index)``
+  ``index_to_widget(index)``, ``set_tab_title(child, title)``
 - **Callbacks:** ``child-added``, ``child-removed``, ``page-switch``, ``page-close``
 
 MDIWidget
@@ -258,7 +259,8 @@ Multiple-document interface container.
   ``set_resistance(value)``, ``get_subwindows()``,
   ``move_child(child, x, y)``, ``resize_child(child, width, height)``,
   ``get_child_size(child)``, ``get_child_position(child)``,
-  ``index_of(child)``, ``index_to_widget(index)``
+  ``index_of(child)``, ``index_to_widget(index)``,
+  ``set_tab_title(child, title)``
 - **Callbacks:** ``child-added``, ``child-removed``, ``page-switch``, ``page-close``, ``scrolled``
 
 ``add_widget(child, options)`` accepts an options dict with keys
