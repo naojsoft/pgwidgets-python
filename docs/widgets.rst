@@ -728,7 +728,7 @@ Hierarchical tree/list display.
   ``insert_row(values, key=None, before=None)``,
   ``append_row(values)``, ``delete_row(path_or_key)``
 - **Callbacks:** ``activated``, ``selected``, ``expanded``, ``collapsed``,
-  ``cell_edited``, ``sorted``, ``scrolled``
+  ``cell_edited``, ``sorted``, ``scrolled``, ``column_resized``
 
 Column descriptors
 ^^^^^^^^^^^^^^^^^^
@@ -861,7 +861,7 @@ key-based methods as TreeView.
   (alias for ``set_data``), all the TreeView per-column / per-row
   methods using column keys and key paths.
 - **Callbacks:** ``activated``, ``selected``, ``cell_edited``,
-  ``sorted``, ``scrolled``
+  ``sorted``, ``scrolled``, ``column_resized``
 
 ``set_data`` accepts either a list of dicts (preferred) or a list of
 positional arrays:

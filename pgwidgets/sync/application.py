@@ -39,6 +39,7 @@ from pgwidgets.method_types import (
     STATE_SYNC_CALLBACKS, STATE_SYNC_REQUIRES_OPTION,
     WIDGET_CALLBACK_SYNC, POST_CHILDREN_STATE_KEYS, ITEM_LIST_CONFIG,
     TREE_OVERRIDE_REPLAY, colour_batches, JS_ONLY_METHODS,
+    TREE_STATE_CALLBACKS,
     coalesce_colour_calls,
     BINARY_STATE_KEYS, _send_binary_auto,
 )
@@ -561,7 +562,7 @@ class Session:
             widget._state["visible"] = False
 
         # Tree/table expand/collapse/sort sync from browser interaction
-        if widget is not None and action in ("expanded", "collapsed", "sorted"):
+        if widget is not None and action in TREE_STATE_CALLBACKS:
             if action == "expanded" and len(args) >= 2:
                 path = args[1]
                 key_path = tuple(path) if isinstance(path, list) else path
@@ -587,6 +588,11 @@ class Session:
             elif action == "sorted" and len(args) >= 2:
                 widget._state["_sort"] = (args[0], args[1])
                 self._push(wid, "sort_by_column", args[0], args[1])
+            elif action == "column_resized" and args:
+                # the widths of all the columns, by key
+                widget._state["_column_widths"] = dict(args[0])
+                for col, width in args[0].items():
+                    self._push(wid, "set_column_width", col, width)
 
         # Cross-browser sync: push state changes to other browsers
         if widget is not None and len(self._connections) > 1:

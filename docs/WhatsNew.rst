@@ -13,7 +13,9 @@ Recent changes — since ``v0.6.0``
   done before one was connected.
 * TreeView and TableView: the column widths set with
   ``set_optimal_column_widths()`` and ``set_column_width()`` are kept when a
-  browser reconnects.  (Those that the user changed by dragging are not.)
+  browser reconnects.  So are those that the user changed by dragging, with
+  a pgwidgets-js later than 0.6.0, which has a new callback for it,
+  ``column_resized``.
 * The built-in web server no longer waits for one connection to finish before
   answering another, which could make a page slow to load.
 

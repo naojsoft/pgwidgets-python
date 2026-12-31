@@ -25,6 +25,7 @@ from pgwidgets.method_types import (
     WIDGET_CALLBACK_SYNC,
     FACTORY_RETURN_TYPES, UNSUPPORTED_METHODS, CUSTOM_METHODS,
     STATE_DEFAULTS, STATE_KEY_DEFAULTS, no_answer,
+    TREE_STATE_CALLBACKS,
 )
 
 
@@ -256,8 +257,9 @@ class Widget:
 
         # Tree/table state callbacks
         if js_class in TREE_VIEW_WIDGETS:
-            for action in ("expanded", "collapsed", "sorted"):
-                if action not in self._auto_sync_actions:
+            for action in TREE_STATE_CALLBACKS:
+                if (action in all_callbacks
+                        and action not in self._auto_sync_actions):
                     session._listen(wid, action, lambda wid, *a: None)
                     self._auto_sync_actions.add(action)
 

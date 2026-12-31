@@ -264,6 +264,11 @@ WIDGET_CALLBACK_SYNC = {
     "Dialog": {"window-state": "window_state"},
 }
 
+# Callbacks for what the user does to a TreeView or TableView, that is kept
+# in its state.  (Not all are in both widgets; and 'column_resized' came
+# after pgwidgets-js 0.6.0.)
+TREE_STATE_CALLBACKS = ("expanded", "collapsed", "sorted", "column_resized")
+
 # Methods that create content from non-Widget args and must be
 # replayed during reconstruction.  These are typically factory methods
 # (add_action, add_name) that return auto-wrapped JS widgets, plus

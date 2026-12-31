@@ -189,3 +189,22 @@ def test_column_widths_are_kept(backend, kind):
     # new columns come with their own
     do(view.set_columns(columns))
     assert widths() == []
+
+
+@pytest.mark.parametrize('kind', ['TreeView', 'TableView'])
+def test_dragged_column_widths_are_kept(backend, kind):
+    do = backend.do
+    view = do(getattr(backend.widgets, kind)(columns=COLUMNS))
+    if 'column_resized' not in view._defn['callbacks']:
+        pytest.skip("this pgwidgets-js doesn't report it")
+    do(view.set_column_width('name', 50))
+
+    async def drag():
+        # (the async session needs a running loop for this)
+        backend.session._dispatch_callback(view._wid, 'column_resized',
+                                           {'name': 72.5})
+    asyncio.run(drag())
+    assert ('set_column_width', ['name', 72.5]) in backend.connect()
+    # the program can still change it
+    do(view.set_optimal_column_widths())
+    assert 'set_column_width' not in [c[0] for c in backend.connect()]
