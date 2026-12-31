@@ -1,6 +1,20 @@
 What's New
 ==========
 
+Recent changes — since ``v0.6.0``
+---------------------------------
+
+* TreeView and TableView: when no browser is connected, methods that return
+  a collection (e.g. ``get_selected()``, ``get_expanded()``) return an empty
+  one, as in the browser, instead of ``None``; and ``get_subtree()`` returns
+  the whole tree.
+* The cursor set with ``set_cursor()``, and the custom ones registered with
+  ``add_cursor()``, are kept when a browser reconnects, also if this was
+  done before one was connected.
+* TreeView and TableView: the column widths set with
+  ``set_optimal_column_widths()`` and ``set_column_width()`` are kept when a
+  browser reconnects.  (Those that the user changed by dragging are not.)
+
 Recent changes — since ``v0.5.3``
 ---------------------------------
 

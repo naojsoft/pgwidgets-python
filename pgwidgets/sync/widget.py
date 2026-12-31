@@ -24,7 +24,7 @@ from pgwidgets.method_types import (
     STATE_SYNC_CALLBACKS, STATE_SYNC_REQUIRES_OPTION,
     WIDGET_CALLBACK_SYNC,
     FACTORY_RETURN_TYPES, UNSUPPORTED_METHODS, CUSTOM_METHODS,
-    STATE_DEFAULTS, STATE_KEY_DEFAULTS,
+    STATE_DEFAULTS, STATE_KEY_DEFAULTS, no_answer,
 )
 
 
@@ -89,6 +89,8 @@ class Widget:
         # should be replayed: passively-captured callback state
         # (e.g. layout-determined size) is NOT in this set.
         self._user_set_state = set()
+        self._cursors = {}  # name -> args of add_cursor(), for replay
+        self._cursor_name = None  # as set by set_cursor(), for replay
         self._replay_calls = []
         self._add_seq = 0  # insertion order across _children + _replay_calls
 
@@ -184,6 +186,8 @@ class Widget:
         obj._auto_sync_actions = set()
         obj._passive_sync_actions = set()
         obj._user_set_state = set()
+        obj._cursors = {}
+        obj._cursor_name = None
         obj._replay_calls = []
         obj._add_seq = 0
         obj._stale = False
@@ -423,7 +427,23 @@ class Widget:
         it is read and converted to a data URI before sending."""
         if os.path.isfile(url):
             url = self._to_data_uri(url)
+        self._cursors[name] = (url, hotspot_x, hotspot_y, size)
         return self._call("add_cursor", name, url, hotspot_x, hotspot_y, size)
+
+    def set_cursor(self, name):
+        """Set the mouse cursor that is shown over the widget.
+
+        NOTE: ``set_cursor()`` of a TextSource is another method: it moves
+        the text cursor.
+
+        Parameters
+        ----------
+        name : str or None
+            Name of a cursor registered with ``add_cursor()``, or a standard
+            CSS one (e.g. 'crosshair'); None or 'default' for the default.
+        """
+        self._cursor_name = name
+        return self._call("set_cursor", name)
 
     def destroy(self):
         """Destroy this widget: tear it down on the JS side and drop it
@@ -674,11 +694,15 @@ def _make_js_only(method_name, param_names):
     """Create a method that passes through to the browser.
 
     These methods query browser-side state that isn't tracked locally.
-    They work when a browser is connected but return None otherwise.
+    They work when a browser is connected but otherwise return
+    None, or an empty collection (see no_answer()).
     """
     def method(self, *args, **kwargs):
         args = _resolve_kwargs(method_name, param_names, args, kwargs)
-        return self._call(method_name, *args)
+        result = self._call(method_name, *args)
+        if result is None:
+            result = no_answer(self, method_name, args)
+        return result
     method.__name__ = method_name
     method.__qualname__ = f"Widget.{method_name}"
     params = ", ".join(param_names)
@@ -781,6 +805,27 @@ def _add_tree_view_methods(attrs, all_methods):
             return self._call("sort_by_column", *args)
         sort_method.__name__ = "sort_by_column"
         attrs["sort_by_column"] = sort_method
+
+    if "set_optimal_column_widths" in all_methods:
+        def optimal_widths_method(self):
+            # done again on reconnect, for the data there is then
+            self._state["_optimal_widths"] = True
+            self._state.pop("_column_widths", None)
+            return self._call("set_optimal_column_widths")
+        optimal_widths_method.__name__ = "set_optimal_column_widths"
+        attrs["set_optimal_column_widths"] = optimal_widths_method
+
+    if "set_column_width" in all_methods:
+        width_params = all_methods["set_column_width"]
+
+        def column_width_method(self, *args, **kwargs):
+            args = _resolve_kwargs("set_column_width", width_params,
+                                   args, kwargs)
+            if len(args) >= 2:
+                self._state.setdefault("_column_widths", {})[args[0]] = args[1]
+            return self._call("set_column_width", *args)
+        column_width_method.__name__ = "set_column_width"
+        attrs["set_column_width"] = column_width_method
 
     if "expand_item" in all_methods:
         param_names = all_methods["expand_item"]
@@ -905,6 +950,9 @@ def _add_tree_model_methods(attrs, all_methods):
             self._state["columns"] = tree_model.copy_tree(
                 args[0] if args else None)
             self._user_set_state.add("columns")
+            # the new columns have the widths they come with
+            self._state.pop("_optimal_widths", None)
+            self._state.pop("_column_widths", None)
             return self._call("set_columns", *args)
         set_columns_method.__name__ = "set_columns"
         attrs["set_columns"] = set_columns_method
@@ -1131,6 +1179,8 @@ def _add_tree_model_methods(attrs, all_methods):
                 # TreeView deletes by column key, TableView by index;
                 # tree_model.delete_column accepts either
                 tree_model.delete_column(columns, args[0])
+            if args:
+                self._state.get("_column_widths", {}).pop(args[0], None)
             return self._call("delete_column", *args)
         delete_column_method.__name__ = "delete_column"
         attrs["delete_column"] = delete_column_method
@@ -1288,7 +1338,7 @@ def build_widget_class(js_class, defn):
 
     # Generate base methods
     for method_name, param_names in base_methods.items():
-        if method_name in ("destroy", "add_cursor"):
+        if method_name in ("destroy", "add_cursor", "set_cursor"):
             continue
         _add_classified_method(attrs, method_name, param_names,
                                all_methods, js_class)

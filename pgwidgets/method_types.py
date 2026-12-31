@@ -19,6 +19,7 @@ CHILD = "child"
 ACTION = "action"
 JS_ONLY = "js_only"
 
+from pgwidgets.tree_model import copy_tree  # noqa: E402
 from pgwidgets.state_model import STATE_CUSTOM_METHODS  # noqa: E402
 from pgwidgets.mdi_model import MDI_CUSTOM_METHODS  # noqa: E402
 from pgwidgets.tab_model import TAB_CUSTOM_METHODS  # noqa: E402
@@ -55,7 +56,7 @@ JS_ONLY_METHODS = {
     # VideoWidget runtime state
     "get_duration", "get_paused",
     # TreeView/TableView runtime queries
-    "get_selected", "get_expanded", "get_collapsed",
+    "get_selected", "get_expanded", "get_collapsed", "get_subtree",
     "get_column_count", "get_row_count",
     "get_widget_at_cell", "get_row_column_count",
     # Dialog
@@ -73,6 +74,60 @@ JS_ONLY_METHODS = {
     # reads the live browser value, so it round-trips.
     "get_icon",
 }
+
+# Browser-only queries that return a collection, by widget: what they
+# return when there is no answer (see no_answer()).  Queries that aren't
+# here (sizes, positions, counts...) return None then.
+EMPTY_ANSWERS = {
+    "TreeView": {
+        "get_selected": list,
+        "get_selected_cells": list,
+        "get_expanded": list,
+        "get_collapsed": list,
+        "get_subtree": dict,
+    },
+    "TableView": {
+        "get_selected": list,
+        "get_selected_cells": list,
+    },
+}
+
+
+def no_answer(widget, method, args):
+    """What a browser-only query returns when no browser answers it.
+
+    In the browser these methods always return a collection, which is
+    empty if there is nothing to report; so they do here, too.
+
+    Parameters
+    ----------
+    widget : Widget
+        The widget that was queried.
+    method : str
+        Name of the method.
+    args : sequence
+        The arguments that the method was called with.
+
+    Returns
+    -------
+    list, dict or None
+        An empty collection, or None if the method doesn't return one.
+    """
+    empty = EMPTY_ANSWERS.get(widget._js_class, {}).get(method)
+    if empty is None:
+        return None
+    if method == "get_subtree":
+        status = args[0] if args and args[0] is not None else "all"
+        if status == "all":
+            # we have this one ourselves, unless it was made from a list
+            if "tree" not in widget._state and widget._state.get("data"):
+                return None
+            return copy_tree(widget._state.get("tree") or {})
+        if not isinstance(status, str):
+            # the items under a path: not the same as there being none
+            return None
+    return empty()
+
 
 # Action methods: fire-and-forget, no state tracking
 ACTION_METHODS = {
@@ -241,6 +296,7 @@ CHILD_SELECT_METHODS = {
 # State keys that must be replayed AFTER children are attached
 # (e.g. Splitter.set_sizes needs panes to already exist).
 POST_CHILDREN_STATE_KEYS = {"sizes", "index", "_collapsed_paths",
+                            "_optimal_widths", "_column_widths",
                             "_expanded_paths", "_sort", "scroll_position",
                             "scroll_percent",
                             # after the position and size, which are

@@ -59,9 +59,11 @@ All widgets (except Timer and FileDialog) have these methods:
        controls (``TextEntry``, ``TextArea``, etc.) and the
        ``treeview`` cell editor always allow selection regardless.
    * - ``set_cursor(name)``
-     - Set the mouse cursor.
+     - Set the mouse cursor: a custom one (see below), or a standard CSS
+       one, e.g. ``'crosshair'``.
    * - ``add_cursor(name, url, hotspot_x, hotspot_y, size)``
-     - Register a custom cursor from an image URL or file path.
+     - Register a custom cursor from an image URL or file path.  It is
+       registered again when a browser reconnects.
    * - ``has_callback(action)``
      - Return True if this widget supports the given callback action.
    * - ``destroy()``
@@ -835,6 +837,15 @@ containing a subset of the tree.  ``status`` is one of:
 - ``'expanded'`` -- expanded interior nodes, plus descendants /
   ancestors as above.
 - ``'collapsed'`` -- collapsed interior nodes, ditto.
+
+Queries without a browser
+^^^^^^^^^^^^^^^^^^^^^^^^^
+
+What is selected or expanded is asked of the browser.  When none is
+connected, ``get_selected()``, ``get_selected_cells()``,
+``get_expanded()`` and ``get_collapsed()`` return an empty list, and
+``get_subtree()`` returns an empty dict, or the whole tree for ``'all'``.
+The same goes for the first two with a ``TableView``.
 
 TableView
 ~~~~~~~~~

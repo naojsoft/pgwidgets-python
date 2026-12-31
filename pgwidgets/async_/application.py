@@ -1066,6 +1066,7 @@ class Session:
         if not (isinstance(old_widget, Widget)
                 and isinstance(new_widget, Widget)):
             return
+        await self._replay_cursors(old_widget, new_widget._wid)
         # Transfer user-registered callbacks
         for act, entries in old_widget._registered_callbacks.items():
             for handler, ea, ek, style in entries:
@@ -1216,6 +1217,22 @@ class Session:
 
             real._replay_calls.append((meth, call_args, sub_proxy, seq))
 
+    async def _replay_cursors(self, widget, wid):
+        """Register the custom cursors of a widget in the browser, and
+        set the one that it uses.
+
+        Parameters
+        ----------
+        widget : Widget
+            The widget that ``add_cursor()`` was called for.
+        wid : int
+            Id of the widget in the browser.
+        """
+        for name, args in widget._cursors.items():
+            await self._call(wid, "add_cursor", name, *args)
+        if widget._cursor_name is not None:
+            await self._call(wid, "set_cursor", widget._cursor_name)
+
     async def _reconstruct_widget(self, widget):
         """Replay a single widget's creation, state, and callbacks."""
         if widget._wid in self._reconstructed_wids:
@@ -1239,6 +1256,9 @@ class Session:
             "class": widget._js_class,
             "args": resolved,
         })
+
+        # The mouse cursor isn't in _state, as other setters are
+        await self._replay_cursors(widget, widget._wid)
 
         # Compute which state keys were already set by the constructor
         constructor_keys = set()
@@ -1433,6 +1453,10 @@ class Session:
                 if key in TREE_OVERRIDE_REPLAY or key == "_table_style":
                     continue
 
+                # Tree/table column widths (see below)
+                if key in ("_optimal_widths", "_column_widths"):
+                    continue
+
                 # Tree/table sort
                 if key == "_sort":
                     col, asc = value
@@ -1447,6 +1471,12 @@ class Session:
                     await self._call(widget._wid, method_name, *value)
                 else:
                     await self._call(widget._wid, method_name, value)
+
+            # Column widths: those set one by one override the optimal ones
+            if widget._state.get("_optimal_widths"):
+                await self._call(widget._wid, "set_optimal_column_widths")
+            for col, width in widget._state.get("_column_widths", {}).items():
+                await self._call(widget._wid, "set_column_width", col, width)
 
             # Colour overrides, batched
             for spec in colour_batches(widget):
