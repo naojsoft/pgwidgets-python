@@ -14,6 +14,8 @@ Recent changes — since ``v0.6.0``
 * TreeView and TableView: the column widths set with
   ``set_optimal_column_widths()`` and ``set_column_width()`` are kept when a
   browser reconnects.  (Those that the user changed by dragging are not.)
+* The built-in web server no longer waits for one connection to finish before
+  answering another, which could make a page slow to load.
 
 Recent changes — since ``v0.5.3``
 ---------------------------------

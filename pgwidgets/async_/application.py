@@ -2043,7 +2043,9 @@ class Application:
 
         loop = asyncio.get_event_loop()
         import http.server
-        self._httpd = http.server.HTTPServer(
+        # NOTE: each connection has its own thread, since browsers open some
+        # in advance that stay idle, and that would hold up the others
+        self._httpd = http.server.ThreadingHTTPServer(
             (self._host, self._http_port), Handler)
         await loop.run_in_executor(None, self._httpd.serve_forever)
 

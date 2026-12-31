@@ -2378,7 +2378,9 @@ class Application:
             def log_message(self, format, *args):
                 pass  # suppress HTTP logs
 
-        self._httpd = http.server.HTTPServer(
+        # NOTE: each connection has its own thread, since browsers open some
+        # in advance that stay idle, and that would hold up the others
+        self._httpd = http.server.ThreadingHTTPServer(
             (self._host, self._http_port), Handler)
         self._http_thread = threading.Thread(
             target=self._httpd.serve_forever, daemon=True)
